@@ -25,3 +25,25 @@ def test_checkin_flow():
 def test_checkin_unknown_habit_404():
     r = client.post("/habits/99999/checkin", json={"day": "2026-09-22"})
     assert r.status_code == 404
+
+
+def test_create_habit_rejects_empty_name():
+    for name in ["", "   "]:
+        r = client.post("/habits", json={"name": name})
+        assert r.status_code == 422
+        assert "name must not be empty" in r.text
+
+
+def test_create_habit_strips_name():
+    r = client.post("/habits", json={"name": "  Run  "})
+    assert r.status_code == 200
+    assert r.json()["name"] == "Run"
+
+
+def test_checkin_rejects_malformed_day():
+    hid = client.post("/habits", json={"name": "Meditate"}).json()["id"]
+    for day in ["", "tomorrow", "2026-13-01", "2026-02-30", "20260922", "2026-9-2"]:
+        r = client.post(f"/habits/{hid}/checkin", json={"day": day})
+        assert r.status_code == 422, day
+        assert "day" in r.text
+    assert client.get(f"/habits/{hid}/checkins").json() == []
