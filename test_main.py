@@ -84,3 +84,23 @@ def test_streak_ignores_future_checkins(fixed_today):
 
 def test_streak_unknown_habit_404():
     assert client.get("/habits/99999/streak").status_code == 404
+
+
+def test_streak_skips_malformed_stored_days(fixed_today):
+    hid = _habit_with_days([0, 1])
+    with main.get_db() as conn:
+        conn.executemany(
+            "INSERT INTO checkins (habit_id, day) VALUES (?, ?)",
+            [(hid, "garbage"), (hid, "2026-9-20")],
+        )
+    assert _streak(hid) == 2
+
+
+def test_streak_future_day_neither_starts_nor_extends_a_run(fixed_today):
+    assert _streak(_habit_with_days([-1])) == 0
+    assert _streak(_habit_with_days([-1, 1, 2])) == 2
+
+
+def test_streak_single_day(fixed_today):
+    assert _streak(_habit_with_days([0])) == 1
+    assert _streak(_habit_with_days([1])) == 1

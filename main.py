@@ -108,15 +108,18 @@ def get_streak(habit_id: int):
         if habit is None:
             raise HTTPException(status_code=404, detail="unknown habit")
         rows = conn.execute(
-            "SELECT DISTINCT day FROM checkins WHERE habit_id = ? AND day <= ?",
-            (habit_id, today.isoformat()),
+            "SELECT DISTINCT day FROM checkins WHERE habit_id = ?", (habit_id,)
         ).fetchall()
+    # Filter after parsing, not with SQL string comparison: stored days are free text
+    # until check-in validation lands, and "2026-09-22T08:00" > "2026-09-22" as strings.
     days = set()
     for r in rows:
         try:
-            days.add(date.fromisoformat(r["day"]))
+            d = date.fromisoformat(r["day"])
         except ValueError:
             continue  # ignore malformed stored days
+        if d <= today:
+            days.add(d)
     cursor = today if today in days else today - timedelta(days=1)
     streak = 0
     while cursor in days:
