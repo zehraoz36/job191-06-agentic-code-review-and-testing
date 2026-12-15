@@ -10,6 +10,14 @@ pytest                      # 3 tests should pass
 uvicorn main:app --reload   # http://localhost:8000  (docs at /docs)
 ```
 
+## Guardrails
+```bash
+pip install -r requirements-dev.txt
+./check.sh        # ruff check . && black --check . && pytest; non-zero exit on any failure
+```
+The same script runs in GitHub Actions (`.github/workflows/ci.yml`) on every push to main
+and on every PR. Evidence that it fails the build is in `docs/guardrails-evidence.txt`.
+
 ## Endpoints
 - `POST /habits` `{ "name": ... }`
 - `GET /habits`
