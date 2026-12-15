@@ -12,6 +12,7 @@ Test:
 
 import sqlite3
 from contextlib import closing
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -87,3 +88,41 @@ def list_checkins(habit_id: int):
             "SELECT day FROM checkins WHERE habit_id = ? ORDER BY day", (habit_id,)
         ).fetchall()
     return [r["day"] for r in rows]
+
+
+def _today() -> date:
+    return date.today()
+
+
+@app.get("/habits/{habit_id}/streak")
+def get_streak(habit_id: int):
+    """Length of the current run of consecutive check-in days.
+
+    The run ends today if today has a check-in. If today has none yet, a run ending
+    yesterday still counts: the streak is not broken until the day is over. Days are
+    server-local dates; check-ins after today are ignored.
+    """
+    today = _today()
+    with closing(get_db()) as conn:
+        habit = conn.execute("SELECT id FROM habits WHERE id = ?", (habit_id,)).fetchone()
+        if habit is None:
+            raise HTTPException(status_code=404, detail="unknown habit")
+        rows = conn.execute(
+            "SELECT DISTINCT day FROM checkins WHERE habit_id = ?", (habit_id,)
+        ).fetchall()
+    # Filter after parsing, not with SQL string comparison: stored days are free text
+    # until check-in validation lands, and "2026-09-22T08:00" > "2026-09-22" as strings.
+    days = set()
+    for r in rows:
+        try:
+            d = date.fromisoformat(r["day"])
+        except ValueError:
+            continue  # ignore malformed stored days
+        if d <= today:
+            days.add(d)
+    cursor = today if today in days else today - timedelta(days=1)
+    streak = 0
+    while cursor in days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return {"habit_id": habit_id, "streak": streak}
