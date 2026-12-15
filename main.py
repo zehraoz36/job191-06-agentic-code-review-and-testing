@@ -96,13 +96,20 @@ def _today() -> date:
 
 @app.get("/habits/{habit_id}/streak")
 def get_streak(habit_id: int):
-    """Consecutive days with a check-in, counting back from today (0 if none today)."""
+    """Length of the current run of consecutive check-in days.
+
+    The run ends today if today has a check-in. If today has none yet, a run ending
+    yesterday still counts: the streak is not broken until the day is over. Days are
+    server-local dates; check-ins after today are ignored.
+    """
+    today = _today()
     with closing(get_db()) as conn:
         habit = conn.execute("SELECT id FROM habits WHERE id = ?", (habit_id,)).fetchone()
         if habit is None:
             raise HTTPException(status_code=404, detail="unknown habit")
         rows = conn.execute(
-            "SELECT DISTINCT day FROM checkins WHERE habit_id = ?", (habit_id,)
+            "SELECT DISTINCT day FROM checkins WHERE habit_id = ? AND day <= ?",
+            (habit_id, today.isoformat()),
         ).fetchall()
     days = set()
     for r in rows:
@@ -110,8 +117,8 @@ def get_streak(habit_id: int):
             days.add(date.fromisoformat(r["day"]))
         except ValueError:
             continue  # ignore malformed stored days
+    cursor = today if today in days else today - timedelta(days=1)
     streak = 0
-    cursor = _today()
     while cursor in days:
         streak += 1
         cursor -= timedelta(days=1)
