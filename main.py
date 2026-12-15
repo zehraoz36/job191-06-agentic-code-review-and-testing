@@ -48,7 +48,9 @@ def init_db() -> None:
 init_db()
 
 
-DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# [0-9], not \d: \d also matches non-ASCII digits such as "٢٠٢٦".
+DAY_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+MAX_NAME_LEN = 100
 
 
 class HabitIn(BaseModel):
@@ -60,6 +62,8 @@ class HabitIn(BaseModel):
         v = v.strip()
         if not v:
             raise ValueError("name must not be empty or whitespace")
+        if len(v) > MAX_NAME_LEN:
+            raise ValueError(f"name must be at most {MAX_NAME_LEN} characters")
         return v
 
 

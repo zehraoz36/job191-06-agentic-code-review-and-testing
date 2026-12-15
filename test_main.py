@@ -42,8 +42,26 @@ def test_create_habit_strips_name():
 
 def test_checkin_rejects_malformed_day():
     hid = client.post("/habits", json={"name": "Meditate"}).json()["id"]
-    for day in ["", "tomorrow", "2026-13-01", "2026-02-30", "20260922", "2026-9-2"]:
+    bad_format = [
+        "",
+        "tomorrow",
+        "20260922",
+        "2026-9-2",
+        "\u0662\u0660\u0662\u0666-\u0660\u0669-\u0662\u0662",
+    ]
+    for day in bad_format:
         r = client.post(f"/habits/{hid}/checkin", json={"day": day})
         assert r.status_code == 422, day
-        assert "day" in r.text
+        assert "day must be an ISO date in YYYY-MM-DD format" in r.text, day
+    for day in ["2026-13-01", "2026-02-30"]:
+        r = client.post(f"/habits/{hid}/checkin", json={"day": day})
+        assert r.status_code == 422, day
+        assert "day is not a valid calendar date" in r.text, day
     assert client.get(f"/habits/{hid}/checkins").json() == []
+
+
+def test_create_habit_rejects_too_long_name():
+    r = client.post("/habits", json={"name": "a" * 101})
+    assert r.status_code == 422
+    assert "at most 100 characters" in r.text
+    assert client.post("/habits", json={"name": "a" * 100}).status_code == 200
