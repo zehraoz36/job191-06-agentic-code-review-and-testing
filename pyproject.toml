@@ -1,0 +1,16 @@
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade
+select = ["E", "W", "F", "I", "B", "UP"]
+# FastAPI's Depends()/Query() defaults are idiomatic, not a bug
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
