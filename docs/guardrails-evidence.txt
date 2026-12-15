@@ -51,4 +51,4 @@ help: Remove unused import: `os`
 
 Found 2 errors.
 [*] 1 fixable with `--fix`.
-(exit code 0)
+(exit code 1)
